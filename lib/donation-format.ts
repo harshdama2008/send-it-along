@@ -41,3 +41,20 @@ export function formatCategoryList(categories: DonationCategory[]): string {
   if (labels.length === 1) return labels[0];
   return `${labels.slice(0, -1).join(", ")} & ${labels[labels.length - 1]}`;
 }
+
+// "4:52pm" — matches the design's lowercase, no-space am/pm.
+export function formatTimeOfDay(iso: string): string {
+  return new Date(iso)
+    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+    .replace(" ", "")
+    .toLowerCase();
+}
+
+// "August 22, 2026"
+export function formatReceiptDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}

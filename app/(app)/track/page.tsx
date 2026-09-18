@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Home, Info, MapPin, MessageCircle } from "lucide-react";
 import { useDonation } from "@/lib/donation-store";
 import { formatGivingSummary } from "@/lib/donation-format";
@@ -66,6 +67,7 @@ function stepFor(row: DonationRow): TrackStep {
 }
 
 export default function TrackPage() {
+  const router = useRouter();
   const { donation } = useDonation();
   const donationId = donation.donationId;
   const [row, setRow] = useState<DonationRow | null>(null);
@@ -87,6 +89,10 @@ export default function TrackPage() {
 
         setRow(data);
         if (TERMINAL_STATUSES.includes(data.status)) clearInterval(intervalRef.current);
+        // The receipt (screen 6) only makes sense once the drop-off actually
+        // happened — dispatch_failed/cancelled stay on this screen to show
+        // their failure state instead.
+        if (data.status === "delivered") router.push("/done");
       } catch {
         // Transient network error — the next tick tries again.
       }
@@ -99,7 +105,7 @@ export default function TrackPage() {
       cancelled = true;
       clearInterval(intervalRef.current);
     };
-  }, [donationId]);
+  }, [donationId, router]);
 
   const step = row ? stepFor(row) : { title: "Finding a driver", subtitle: "Looking for a courier nearby", segmentsFilled: 1 };
   const courierName = row?.courier_name ?? null;
