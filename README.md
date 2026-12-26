@@ -50,10 +50,11 @@ address → items → places → confirm → track → done
    it never passes through the Next.js server. A draft donation row is created
    at this point.
 3. **Places** (`/places`) — `/api/charities` asks Overpass for charity/thrift
-   shops within 25km, filters to ones accepting at least one selected category
-   and open now-or-in-30-minutes, sorts open-first-then-nearest, and dedupes by
-   organisation so three Goodwills never show up together. Tapping a charity
-   fires `/api/quote` in the background and moves on immediately.
+   shops within 25km, filters to ones accepting at least one selected category,
+   sorts by hours (known open now-or-in-30-minutes, then unknown, then known
+   closed) and nearest first within each group, and dedupes by organisation so
+   three Goodwills never show up together. Tapping a charity fires `/api/quote`
+   in the background and moves on immediately.
 4. **Confirm** (`/confirm`) — shows a skeleton where the price goes until that
    quote resolves. Tapping "Send it along" calls `/api/dispatch`.
 5. **Dispatch** — gets a *fresh* quote (Uber quotes expire in minutes), creates

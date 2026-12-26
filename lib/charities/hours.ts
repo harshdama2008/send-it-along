@@ -1,34 +1,29 @@
 import "server-only";
 import OpeningHours from "opening_hours";
-import { DEFAULT_FALLBACK_HOURS } from "@/lib/charities/chains";
 
-// What we persist to `charities_cache.regular_opening_hours`: the raw
-// opening_hours-syntax string plus where it came from, since that
-// determines whether the UI says "Open until 8pm" or "Usually open until
-// 8pm" (CLAUDE.md section 4, "Opening hours").
+// What we persist to `charities_cache.regular_opening_hours`: the raw OSM
+// opening_hours tag, or null for the whole column when the shop has no tag.
 export type StoredHours = {
-  source: "osm" | "fallback";
+  source: "osm";
   value: string;
 };
 
-export function parseStoredHours(value: unknown): StoredHours {
-  if (
-    value &&
-    typeof value === "object" &&
-    "value" in value &&
-    typeof (value as { value: unknown }).value === "string"
-  ) {
-    const source = (value as { source?: unknown }).source === "osm" ? "osm" : "fallback";
-    return { source, value: (value as { value: string }).value };
-  }
-  return { source: "fallback", value: DEFAULT_FALLBACK_HOURS };
+// Anything not marked source "osm" is unknown (null). That includes older
+// cache rows with source "fallback", whose value was a guess.
+export function parseStoredHours(stored: unknown): StoredHours | null {
+  if (!stored || typeof stored !== "object") return null;
+  const { source, value } = stored as { source?: unknown; value?: unknown };
+  return source === "osm" && typeof value === "string" ? { source, value } : null;
 }
 
+export type HoursStatus = "open" | "closed" | "unknown";
+
 export type HoursEvaluation = {
-  isOpen: boolean;
-  hoursAreApproximate: boolean;
+  hoursStatus: HoursStatus;
   hoursText: string;
 };
+
+const UNKNOWN_HOURS: HoursEvaluation = { hoursStatus: "unknown", hoursText: "Hours unknown" };
 
 function formatClockTime(date: Date): string {
   let hours = date.getHours();
@@ -43,9 +38,8 @@ function isSameCalendarDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
-function formatOpenText(closingAt: Date | undefined, approximate: boolean): string {
-  const prefix = approximate ? "Usually open" : "Open";
-  return closingAt ? `${prefix} until ${formatClockTime(closingAt)}` : prefix;
+function formatOpenText(closingAt: Date | undefined): string {
+  return closingAt ? `Open until ${formatClockTime(closingAt)}` : "Open";
 }
 
 function formatClosedText(opensAt: Date | undefined, now: Date): string {
@@ -64,8 +58,9 @@ function formatClosedText(opensAt: Date | undefined, now: Date): string {
 
 // Checked against now + 30 minutes, the courier arrival buffer from
 // CLAUDE.md's "Matching algorithm" step 2.
-export function evaluateHours(hours: StoredHours, now: Date = new Date()): HoursEvaluation {
-  const approximate = hours.source === "fallback";
+export function evaluateHours(hours: StoredHours | null, now: Date = new Date()): HoursEvaluation {
+  if (!hours) return UNKNOWN_HOURS;
+
   const checkAt = new Date(now.getTime() + 30 * 60 * 1000);
 
   try {
@@ -74,13 +69,12 @@ export function evaluateHours(hours: StoredHours, now: Date = new Date()): Hours
     const nextChange = oh.getNextChange(checkAt);
 
     return {
-      isOpen,
-      hoursAreApproximate: approximate,
-      hoursText: isOpen ? formatOpenText(nextChange, approximate) : formatClosedText(nextChange, now),
+      hoursStatus: isOpen ? "open" : "closed",
+      hoursText: isOpen ? formatOpenText(nextChange) : formatClosedText(nextChange, now),
     };
   } catch {
     // Malformed opening_hours tag (OSM coverage is patchy and not always
-    // well-formed) — treat as closed rather than guessing.
-    return { isOpen: false, hoursAreApproximate: true, hoursText: "Closed" };
+    // well-formed) — unknown rather than guessing.
+    return UNKNOWN_HOURS;
   }
 }

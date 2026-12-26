@@ -13,8 +13,7 @@ type CharityResult = {
   name: string;
   address: string;
   distanceMiles: number;
-  isOpen: boolean;
-  hoursAreApproximate: boolean;
+  hoursStatus: "open" | "closed" | "unknown";
   hoursText: string;
 };
 
@@ -139,7 +138,7 @@ export default function PlacesPage() {
                 onClick={() => chooseCharity(charity)}
                 className={cn(
                   "flex items-center gap-3 rounded-[15px] border border-border bg-surface p-[15px] text-left",
-                  !charity.isOpen && "opacity-55",
+                  charity.hoursStatus === "closed" && "opacity-55",
                 )}
               >
                 <div className="flex-1">
@@ -149,7 +148,7 @@ export default function PlacesPage() {
                   <div className="mt-1 flex items-center gap-[7px] text-[12.5px]">
                     <span className="text-muted">{charity.distanceMiles} mi</span>
                     <span className="h-1 w-1 flex-none rounded-full bg-dim" />
-                    <span className={charity.isOpen ? "text-open" : "text-dim"}>
+                    <span className={charity.hoursStatus === "open" ? "text-open" : "text-dim"}>
                       {charity.hoursText}
                     </span>
                   </div>
@@ -165,7 +164,7 @@ export default function PlacesPage() {
         <button
           type="button"
           disabled={isLoading || charities.length === 0}
-          onClick={() => chooseCharity(charities.find((c) => c.isOpen) ?? charities[0])}
+          onClick={() => chooseCharity(charities[0])}
           className="w-full rounded-[14px] border border-border-strong py-4 text-[15px] font-medium text-ink disabled:opacity-50"
         >
           Pick the closest one for me

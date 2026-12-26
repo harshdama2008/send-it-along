@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import type { TablesInsert, Tables } from "@/lib/supabase/types";
 import type { DonationCategory } from "@/lib/donation-store";
 import { fetchCharitiesFromOverpass } from "@/lib/charities/overpass";
-import { acceptedCategoriesFor, organisationNameFor, fallbackHoursFor } from "@/lib/charities/chains";
-import { evaluateHours, parseStoredHours, type StoredHours } from "@/lib/charities/hours";
+import { acceptedCategoriesFor, organisationNameFor } from "@/lib/charities/chains";
+import { evaluateHours, parseStoredHours, type HoursStatus, type StoredHours } from "@/lib/charities/hours";
 import { haversineMiles } from "@/lib/charities/distance";
 import { cacheKeyFor, readCache, writeCache } from "@/lib/charities/cache";
 
@@ -18,10 +18,12 @@ type CharityResult = {
   name: string;
   address: string;
   distanceMiles: number;
-  isOpen: boolean;
-  hoursAreApproximate: boolean;
+  hoursStatus: HoursStatus;
   hoursText: string;
 };
+
+// Known open first, then unknown, then known closed.
+const HOURS_STATUS_RANK: Record<HoursStatus, number> = { open: 0, unknown: 1, closed: 2 };
 
 // The subset of a charities_cache row this route actually needs — shared
 // shape between a fresh cache read (Tables<"charities_cache">, a superset)
@@ -59,9 +61,9 @@ export async function POST(request: Request) {
       const fetchedAt = new Date().toISOString();
 
       const rows: TablesInsert<"charities_cache">[] = rawCharities.map((raw) => {
-        const hours: StoredHours = raw.openingHoursTag
+        const hours: StoredHours | null = raw.openingHoursTag
           ? { source: "osm", value: raw.openingHoursTag }
-          : { source: "fallback", value: fallbackHoursFor(raw.name, raw.brand) };
+          : null;
 
         return {
           place_id: raw.placeId,
@@ -95,18 +97,18 @@ export async function POST(request: Request) {
           placeId: candidate.place_id,
           name: candidate.name,
           address: candidate.formatted_address ?? "",
-          isOpen: hours.isOpen,
-          hoursAreApproximate: hours.hoursAreApproximate,
+          hoursStatus: hours.hoursStatus,
           hoursText: hours.hoursText,
         },
       };
     });
 
-    // Open first, then nearest first (CLAUDE.md "Matching algorithm" step 3).
-    evaluated.sort((a, b) => {
-      if (a.result.isOpen !== b.result.isOpen) return a.result.isOpen ? -1 : 1;
-      return a.distanceMiles - b.distanceMiles;
-    });
+    // By hours status, then nearest first (CLAUDE.md "Matching algorithm" step 3).
+    evaluated.sort(
+      (a, b) =>
+        HOURS_STATUS_RANK[a.result.hoursStatus] - HOURS_STATUS_RANK[b.result.hoursStatus] ||
+        a.distanceMiles - b.distanceMiles,
+    );
 
     // Dedupe by organisation name so three Goodwills never show up together.
     const seen = new Set<string>();
