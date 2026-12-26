@@ -12,7 +12,7 @@ type HeaderProps = {
 
 export function Header({ back }: HeaderProps) {
   return (
-    <div className="px-5 pt-[env(safe-area-inset-top)]">
+    <div className="px-5 pt-[calc(18px+env(safe-area-inset-top))]">
       <div className="mb-[18px] flex h-[34px] items-center">
         {back ? (
           <Link
