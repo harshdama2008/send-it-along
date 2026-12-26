@@ -21,7 +21,7 @@ third-party APIs, not a polished product. See [Not built yet](#not-built-yet) an
 | Layer | Choice | Why |
 |---|---|---|
 | Framework | Next.js 16 (App Router) + TypeScript | — |
-| Styling | Tailwind CSS v4 | Pages are hand-built with Tailwind utility classes; shadcn/ui is scaffolded in but not really used yet. |
+| Styling | Tailwind CSS v4 | Pages are hand-built with Tailwind utility classes. |
 | Database / storage | Supabase (Postgres + Storage) | One place for relational state and the donation photo upload, with a service-role key that never leaves the server. |
 | Logistics | Uber Direct API (sandbox) | Real courier dispatch, quotes, and status webhooks — not simulated. |
 | Addresses | Geoapify autocomplete + reverse geocoding | Free tier needs only an email signup. |
