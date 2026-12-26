@@ -21,7 +21,7 @@ export async function POST(request: Request) {
 
   const { data: donation, error: fetchError } = await supabaseAdmin
     .from("donations")
-    .select("status, is_demo, charity_name")
+    .select("status, is_demo, charity_name, receipt_token")
     .eq("id", donationId)
     .maybeSingle();
 
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Email isn't configured" }, { status: 500 });
   }
 
-  const receiptUrl = `${process.env.NEXT_PUBLIC_APP_URL}/r/${donationId}`;
+  const receiptUrl = `${process.env.NEXT_PUBLIC_APP_URL}/r/${donation.receipt_token}`;
   const resend = new Resend(apiKey);
 
   const { error: sendError } = await resend.emails.send({

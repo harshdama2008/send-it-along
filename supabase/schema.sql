@@ -72,6 +72,9 @@ create table donations (
 
   payment_intent_id    text,
   is_demo              boolean not null default false,
+  -- Random key for the public /r/:token receipt link. Kept separate from `id`
+  -- so sharing a receipt never reveals the id the rest of the API runs on.
+  receipt_token        uuid not null unique default gen_random_uuid(),
 
   created_at           timestamptz not null default now(),
 
@@ -106,3 +109,13 @@ create table webhook_events (
 );
 
 create index webhook_events_delivery_id_idx on webhook_events (delivery_id);
+
+-- ---------------------------------------------------------------------------
+-- Row level security
+-- On with no policies, so the public anon key can't read or write any of
+-- these tables. Only the server touches them, using the service role key,
+-- which bypasses RLS.
+-- ---------------------------------------------------------------------------
+alter table donations       enable row level security;
+alter table webhook_events  enable row level security;
+alter table charities_cache enable row level security;

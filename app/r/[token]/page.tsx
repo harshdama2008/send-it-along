@@ -9,15 +9,15 @@ import {
 } from "@/lib/donation-format";
 import type { DonationCategory, DonationSize } from "@/lib/donation-store";
 
-export default async function ReceiptPage({ params }: PageProps<"/r/[id]">) {
-  const { id } = await params;
+export default async function ReceiptPage({ params }: PageProps<"/r/[token]">) {
+  const { token } = await params;
 
   const { data: donation } = await supabaseAdmin
     .from("donations")
     .select(
       "status, charity_name, charity_address, categories, size, photo_url, quote_amount_cents, delivered_at",
     )
-    .eq("id", id)
+    .eq("receipt_token", token)
     .maybeSingle();
 
   if (!donation) notFound();

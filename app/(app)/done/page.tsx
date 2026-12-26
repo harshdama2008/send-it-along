@@ -22,7 +22,7 @@ type DonationReceiptRow = {
   photo_url: string | null;
   quote_amount_cents: number | null;
   delivered_at: string | null;
-  is_demo: boolean;
+  receipt_token: string;
 };
 
 type EmailSendState = "idle" | "sending" | "sent" | "demo" | "error";
@@ -41,13 +41,13 @@ export default function DonePage() {
   useEffect(() => {
     if (!donationId) return;
 
-    window.localStorage.setItem(LAST_RECEIPT_URL_STORAGE_KEY, `/r/${donationId}`);
-
     let cancelled = false;
     fetch(`/api/donations/${donationId}`)
       .then((res) => (res.ok ? (res.json() as Promise<DonationReceiptRow>) : null))
       .then((data) => {
-        if (!cancelled && data) setRow(data);
+        if (cancelled || !data) return;
+        setRow(data);
+        window.localStorage.setItem(LAST_RECEIPT_URL_STORAGE_KEY, `/r/${data.receipt_token}`);
       })
       .catch(() => {
         // The screen still works off client state below if this fails.

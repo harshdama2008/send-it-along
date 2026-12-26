@@ -77,6 +77,7 @@ export type Database = {
           courier_imminent: boolean | null;
           payment_intent_id: string | null;
           is_demo: boolean;
+          receipt_token: string;
           created_at: string;
           quoted_at: string | null;
           paid_at: string | null;
@@ -111,6 +112,7 @@ export type Database = {
           courier_imminent?: boolean | null;
           payment_intent_id?: string | null;
           is_demo?: boolean;
+          receipt_token?: string;
           created_at?: string;
           quoted_at?: string | null;
           paid_at?: string | null;
@@ -145,6 +147,7 @@ export type Database = {
           courier_imminent?: boolean | null;
           payment_intent_id?: string | null;
           is_demo?: boolean;
+          receipt_token?: string;
           created_at?: string;
           quoted_at?: string | null;
           paid_at?: string | null;
