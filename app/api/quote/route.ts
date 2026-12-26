@@ -10,6 +10,8 @@ type QuoteRequestBody = {
     placeId?: string;
     name?: string;
     address?: string;
+    lat?: number;
+    lng?: number;
   };
 };
 
@@ -45,6 +47,9 @@ export async function POST(request: Request) {
       charity_place_id: charity.placeId,
       charity_name: charity.name,
       charity_address: charity.address,
+      // Only for the pins on /track — the quote itself goes by address.
+      charity_lat: charity.lat ?? null,
+      charity_lng: charity.lng ?? null,
       quote_id: quote.id,
       quote_amount_cents: quote.feeCents,
     };

@@ -29,6 +29,7 @@ export type SelectedCharity = {
   placeId: string;
   name: string;
   address: string;
+  coordinates: Coordinates;
   distanceMiles: number | null;
   closingTime: string | null;
 };

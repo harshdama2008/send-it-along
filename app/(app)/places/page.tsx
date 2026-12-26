@@ -12,6 +12,8 @@ type CharityResult = {
   placeId: string;
   name: string;
   address: string;
+  lat: number;
+  lng: number;
   distanceMiles: number;
   hoursStatus: "open" | "closed" | "unknown";
   hoursText: string;
@@ -67,6 +69,7 @@ export default function PlacesPage() {
       placeId: charity.placeId,
       name: charity.name,
       address: charity.address,
+      coordinates: { lat: charity.lat, lng: charity.lng },
       distanceMiles: charity.distanceMiles,
       closingTime: charity.hoursText,
     });
@@ -80,7 +83,13 @@ export default function PlacesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           donationId: donation.donationId,
-          charity: { placeId: charity.placeId, name: charity.name, address: charity.address },
+          charity: {
+            placeId: charity.placeId,
+            name: charity.name,
+            address: charity.address,
+            lat: charity.lat,
+            lng: charity.lng,
+          },
         }),
       })
         .then(async (res) => {

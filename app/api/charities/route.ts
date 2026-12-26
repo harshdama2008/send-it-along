@@ -17,6 +17,8 @@ type CharityResult = {
   placeId: string;
   name: string;
   address: string;
+  lat: number;
+  lng: number;
   distanceMiles: number;
   hoursStatus: HoursStatus;
   hoursText: string;
@@ -97,6 +99,8 @@ export async function POST(request: Request) {
           placeId: candidate.place_id,
           name: candidate.name,
           address: candidate.formatted_address ?? "",
+          lat: candidate.lat,
+          lng: candidate.lng,
           hoursStatus: hours.hoursStatus,
           hoursText: hours.hoursText,
         },
