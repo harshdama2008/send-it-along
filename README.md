@@ -14,7 +14,9 @@ third-party APIs, not a polished product. See [Not built yet](#not-built-yet) an
 
 ## Demo
 
-*(GIF of the full flow goes here.)*
+![Send It Along demo](docs/demo.gif)
+
+*Recorded in the Uber Direct sandbox, with the courier wait trimmed.*
 
 ## Stack
 
