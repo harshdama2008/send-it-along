@@ -10,26 +10,61 @@ export function cacheKeyFor(lat: number, lng: number): string {
 }
 
 export async function readCache(cacheKey: string): Promise<Tables<"charities_cache">[] | null> {
-  const { data, error } = await supabaseAdmin.from("charities_cache").select("*").eq("cache_key", cacheKey);
+  const { data, error } = await supabaseAdmin
+    .from("charity_areas")
+    .select("fetched_at, charities_cache(*)")
+    .eq("cache_key", cacheKey);
 
-  if (error || !data || data.length === 0) return null;
+  if (error) console.error("[charities] cache read failed:", error.message);
+  if (error || data.length === 0) return null;
 
   const cutoff = Date.now() - CACHE_TTL_MS;
-  const isFresh = data.every((row) => new Date(row.fetched_at).getTime() >= cutoff);
-  return isFresh ? data : null;
+  const isFresh = data.every((link) => new Date(link.fetched_at).getTime() >= cutoff);
+  return isFresh ? data.map((link) => link.charities_cache) : null;
 }
 
-export async function writeCache(rows: TablesInsert<"charities_cache">[]): Promise<void> {
-  if (rows.length === 0) return;
-  await supabaseAdmin.from("charities_cache").upsert(rows, { onConflict: "place_id" });
+/**
+ * Saves the shops, then links them to this area. Other areas' links are never
+ * touched, so a search here can't shrink a neighbour's results.
+ */
+export async function writeCache(cacheKey: string, shops: TablesInsert<"charities_cache">[]): Promise<void> {
+  if (shops.length === 0) return;
+  const fetchedAt = new Date().toISOString();
+
+  const { error: shopsError } = await supabaseAdmin
+    .from("charities_cache")
+    .upsert(shops, { onConflict: "place_id" });
+  if (shopsError) {
+    console.error("[charities] cache write failed:", shopsError.message);
+    return;
+  }
+
+  const { error: linksError } = await supabaseAdmin
+    .from("charity_areas")
+    .upsert(
+      shops.map((shop) => ({ cache_key: cacheKey, place_id: shop.place_id, fetched_at: fetchedAt })),
+      { onConflict: "cache_key,place_id" },
+    );
+  if (linksError) {
+    console.error("[charities] cache write failed:", linksError.message);
+    return;
+  }
+
+  // Shops OSM no longer lists here. Left in place, their old fetched_at would
+  // also make the whole area look stale on every read.
+  const { error: staleError } = await supabaseAdmin
+    .from("charity_areas")
+    .delete()
+    .eq("cache_key", cacheKey)
+    .lt("fetched_at", fetchedAt);
+  if (staleError) console.error("[charities] cache cleanup failed:", staleError.message);
 }
 
 export async function saveAddress(placeId: string, address: string): Promise<void> {
   await supabaseAdmin.from("charities_cache").update({ formatted_address: address }).eq("place_id", placeId);
 }
 
-// Whatever area they were cached under, since a row moves to the area that
-// fetched it last. Batched to keep the request URL a sane length.
+// Batched to keep the request URL a sane length.
 export async function readAddresses(placeIds: string[]): Promise<Map<string, string | null>> {
   const addresses = new Map<string, string | null>();
   for (let i = 0; i < placeIds.length; i += 100) {

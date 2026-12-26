@@ -3,7 +3,9 @@
 
 -- ---------------------------------------------------------------------------
 -- charities_cache
--- Overpass results cached by rounded lat/lng (~1km), TTL a few days.
+-- One row per shop found through Overpass, shared by every area it's in, so
+-- its reverse-geocoded address is only looked up once. formatted_address ''
+-- means a lookup found nothing usable.
 -- See CLAUDE.md section 4, "Charity lookup".
 -- ---------------------------------------------------------------------------
 create table charities_cache (
@@ -15,12 +17,21 @@ create table charities_cache (
   lat                    double precision not null,
   lng                    double precision not null,
   regular_opening_hours  jsonb,
-  accepted_categories    text[] not null default '{}',
-  cache_key              text not null,
-  fetched_at             timestamptz not null default now()
+  accepted_categories    text[] not null default '{}'
 );
 
-create index charities_cache_cache_key_idx on charities_cache (cache_key);
+-- ---------------------------------------------------------------------------
+-- charity_areas
+-- Which shops each searched area found. An area is a rounded lat/lng (~1km),
+-- but a search reaches 25km, so neighbouring areas share most of their shops.
+-- fetched_at drives the 7-day TTL, per area.
+-- ---------------------------------------------------------------------------
+create table charity_areas (
+  cache_key   text not null,
+  place_id    text not null references charities_cache (place_id) on delete cascade,
+  fetched_at  timestamptz not null default now(),
+  primary key (cache_key, place_id)
+);
 
 -- ---------------------------------------------------------------------------
 -- donations
@@ -119,3 +130,9 @@ create index webhook_events_delivery_id_idx on webhook_events (delivery_id);
 alter table donations       enable row level security;
 alter table webhook_events  enable row level security;
 alter table charities_cache enable row level security;
+alter table charity_areas   enable row level security;
+
+-- Some Supabase projects don't grant this on new tables automatically.
+grant select, insert, update, delete
+  on donations, webhook_events, charities_cache, charity_areas
+  to service_role;

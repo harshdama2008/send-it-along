@@ -23,8 +23,6 @@ export type Database = {
           lng: number;
           regular_opening_hours: Json | null;
           accepted_categories: string[];
-          cache_key: string;
-          fetched_at: string;
         };
         Insert: {
           id?: string;
@@ -36,8 +34,6 @@ export type Database = {
           lng: number;
           regular_opening_hours?: Json | null;
           accepted_categories?: string[];
-          cache_key: string;
-          fetched_at?: string;
         };
         Update: {
           id?: string;
@@ -49,10 +45,34 @@ export type Database = {
           lng?: number;
           regular_opening_hours?: Json | null;
           accepted_categories?: string[];
-          cache_key?: string;
-          fetched_at?: string;
         };
         Relationships: [];
+      };
+      charity_areas: {
+        Row: {
+          cache_key: string;
+          place_id: string;
+          fetched_at: string;
+        };
+        Insert: {
+          cache_key: string;
+          place_id: string;
+          fetched_at?: string;
+        };
+        Update: {
+          cache_key?: string;
+          place_id?: string;
+          fetched_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "charity_areas_place_id_fkey";
+            columns: ["place_id"];
+            isOneToOne: false;
+            referencedRelation: "charities_cache";
+            referencedColumns: ["place_id"];
+          },
+        ];
       };
       donations: {
         Row: {

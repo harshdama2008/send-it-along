@@ -65,7 +65,6 @@ export async function POST(request: Request) {
 
     if (!candidates) {
       const rawCharities = await fetchCharitiesFromOverpass(lat, lng);
-      const fetchedAt = new Date().toISOString();
       // Refreshing from OSM would otherwise wipe addresses already looked up.
       const savedAddresses = await readAddresses(
         rawCharities.filter((raw) => !usableAddress(raw.address)).map((raw) => raw.placeId),
@@ -76,21 +75,21 @@ export async function POST(request: Request) {
           ? { source: "osm", value: raw.openingHoursTag }
           : null;
 
+        const savedAddress = savedAddresses.get(raw.placeId);
+
         return {
           place_id: raw.placeId,
           name: raw.name,
           organisation: organisationNameFor(raw.name, raw.brand),
-          formatted_address: usableAddress(savedAddresses.get(raw.placeId)) ?? raw.address,
+          formatted_address: savedAddress === "" ? "" : (usableAddress(savedAddress) ?? raw.address),
           lat: raw.lat,
           lng: raw.lng,
           regular_opening_hours: hours,
           accepted_categories: acceptedCategoriesFor(raw.name, raw.brand),
-          cache_key: cacheKey,
-          fetched_at: fetchedAt,
         };
       });
 
-      await writeCache(rows);
+      await writeCache(cacheKey, rows);
       candidates = rows;
     }
 

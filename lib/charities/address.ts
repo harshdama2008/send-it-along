@@ -25,7 +25,7 @@ export function usableAddress(formatted: string | null | undefined): string | nu
 /**
  * The charity's usable address, reverse-geocoded from its coordinates if OSM
  * didn't have one. The answer is cached either way ("" meaning none was
- * found), so each charity is only looked up once per cache refresh at most.
+ * found), so each charity is only looked up once.
  */
 export async function resolveAddress(charity: {
   place_id: string;
