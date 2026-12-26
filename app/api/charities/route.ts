@@ -89,7 +89,7 @@ export async function POST(request: Request) {
 
     const now = new Date();
     const evaluated = matching.map((candidate) => {
-      const hours = evaluateHours(parseStoredHours(candidate.regular_opening_hours), now);
+      const hours = evaluateHours(parseStoredHours(candidate.regular_opening_hours), candidate, now);
       return {
         organisationKey: (candidate.organisation ?? candidate.name).toLowerCase(),
         distanceMiles: Math.round(haversineMiles(lat, lng, candidate.lat, candidate.lng) * 10) / 10,
