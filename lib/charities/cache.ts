@@ -23,3 +23,21 @@ export async function writeCache(rows: TablesInsert<"charities_cache">[]): Promi
   if (rows.length === 0) return;
   await supabaseAdmin.from("charities_cache").upsert(rows, { onConflict: "place_id" });
 }
+
+export async function saveAddress(placeId: string, address: string): Promise<void> {
+  await supabaseAdmin.from("charities_cache").update({ formatted_address: address }).eq("place_id", placeId);
+}
+
+// Whatever area they were cached under, since a row moves to the area that
+// fetched it last. Batched to keep the request URL a sane length.
+export async function readAddresses(placeIds: string[]): Promise<Map<string, string | null>> {
+  const addresses = new Map<string, string | null>();
+  for (let i = 0; i < placeIds.length; i += 100) {
+    const { data } = await supabaseAdmin
+      .from("charities_cache")
+      .select("place_id, formatted_address")
+      .in("place_id", placeIds.slice(i, i + 100));
+    for (const row of data ?? []) addresses.set(row.place_id, row.formatted_address);
+  }
+  return addresses;
+}

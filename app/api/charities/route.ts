@@ -5,7 +5,8 @@ import { fetchCharitiesFromOverpass } from "@/lib/charities/overpass";
 import { acceptedCategoriesFor, organisationNameFor } from "@/lib/charities/chains";
 import { evaluateHours, parseStoredHours, type HoursStatus, type StoredHours } from "@/lib/charities/hours";
 import { haversineMiles } from "@/lib/charities/distance";
-import { cacheKeyFor, readCache, writeCache } from "@/lib/charities/cache";
+import { resolveAddress, usableAddress } from "@/lib/charities/address";
+import { cacheKeyFor, readAddresses, readCache, writeCache } from "@/lib/charities/cache";
 
 type CharitiesRequestBody = {
   lat?: number;
@@ -26,6 +27,10 @@ type CharityResult = {
 
 // Known open first, then unknown, then known closed.
 const HOURS_STATUS_RANK: Record<HoursStatus, number> = { open: 0, unknown: 1, closed: 2 };
+
+// Uber won't quote a dropoff further than this from the pickup, in a straight
+// line. The Overpass search reaches past it (25km), so the rest is dropped here.
+const MAX_DELIVERY_MILES = 10;
 
 // The subset of a charities_cache row this route actually needs — shared
 // shape between a fresh cache read (Tables<"charities_cache">, a superset)
@@ -61,6 +66,10 @@ export async function POST(request: Request) {
     if (!candidates) {
       const rawCharities = await fetchCharitiesFromOverpass(lat, lng);
       const fetchedAt = new Date().toISOString();
+      // Refreshing from OSM would otherwise wipe addresses already looked up.
+      const savedAddresses = await readAddresses(
+        rawCharities.filter((raw) => !usableAddress(raw.address)).map((raw) => raw.placeId),
+      );
 
       const rows: TablesInsert<"charities_cache">[] = rawCharities.map((raw) => {
         const hours: StoredHours | null = raw.openingHoursTag
@@ -71,7 +80,7 @@ export async function POST(request: Request) {
           place_id: raw.placeId,
           name: raw.name,
           organisation: organisationNameFor(raw.name, raw.brand),
-          formatted_address: raw.address,
+          formatted_address: usableAddress(savedAddresses.get(raw.placeId)) ?? raw.address,
           lat: raw.lat,
           lng: raw.lng,
           regular_opening_hours: hours,
@@ -85,8 +94,10 @@ export async function POST(request: Request) {
       candidates = rows;
     }
 
-    const matching = candidates.filter((candidate) =>
-      (candidate.accepted_categories ?? []).some((category) => categories.includes(category as DonationCategory)),
+    const matching = candidates.filter(
+      (candidate) =>
+        haversineMiles(lat, lng, candidate.lat, candidate.lng) <= MAX_DELIVERY_MILES &&
+        (candidate.accepted_categories ?? []).some((category) => categories.includes(category as DonationCategory)),
     );
 
     const now = new Date();
@@ -95,10 +106,10 @@ export async function POST(request: Request) {
       return {
         organisationKey: (candidate.organisation ?? candidate.name).toLowerCase(),
         distanceMiles: Math.round(haversineMiles(lat, lng, candidate.lat, candidate.lng) * 10) / 10,
+        candidate,
         result: {
           placeId: candidate.place_id,
           name: candidate.name,
-          address: candidate.formatted_address ?? "",
           lat: candidate.lat,
           lng: candidate.lng,
           hoursStatus: hours.hoursStatus,
@@ -114,16 +125,23 @@ export async function POST(request: Request) {
         a.distanceMiles - b.distanceMiles,
     );
 
-    // Dedupe by organisation name so three Goodwills never show up together.
+    // Best first until there are three, deduped by organisation name so three
+    // Goodwills never show up together. A charity with no usable address can't
+    // be quoted, so it's skipped and another branch can take its place. Missing
+    // addresses are looked up here, not for the whole area, so a big city
+    // doesn't cost hundreds of geocoding calls in one request.
     const seen = new Set<string>();
-    const deduped: CharityResult[] = [];
+    const charities: CharityResult[] = [];
     for (const item of evaluated) {
+      if (charities.length === 3) break;
       if (seen.has(item.organisationKey)) continue;
+      const address = await resolveAddress(item.candidate);
+      if (!address) continue;
       seen.add(item.organisationKey);
-      deduped.push({ ...item.result, distanceMiles: item.distanceMiles });
+      charities.push({ ...item.result, address, distanceMiles: item.distanceMiles });
     }
 
-    return NextResponse.json({ charities: deduped.slice(0, 3) });
+    return NextResponse.json({ charities });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Could not fetch nearby charities" },
