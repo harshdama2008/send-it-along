@@ -52,11 +52,13 @@ address → items → places → confirm → track → done
    presigned URL — it never passes through the Next.js server. A draft donation
    row is created at this point.
 3. **Places** (`/places`) — `/api/charities` asks Overpass for charity/thrift
-   shops within 25km and keeps the ones accepting at least one selected
-   category. It sorts known-open first, then hours unknown, then closed and
+   shops within 25km and keeps the ones that accept at least one selected
+   category and are within 10 miles, the furthest Uber will deliver. It sorts known-open first, then hours unknown, then closed and
    by-appointment, nearest first within each group. It then dedupes by
    organisation, so three Goodwills never show up together, and returns the top
-   three. Tapping a charity fires `/api/quote` in the background and moves on
+   three. A shop with no usable address in OSM gets one by reverse-geocoding its
+   coordinates, and is left out if that finds nothing, since it couldn't be
+   quoted. Tapping a charity fires `/api/quote` in the background and moves on
    immediately.
 4. **Confirm** (`/confirm`) — shows a skeleton where the price goes until that
    quote resolves. Tapping "Send it along" calls `/api/dispatch`.
@@ -76,8 +78,9 @@ webhooks land at `/api/webhooks/uber`, get verified and written to the
 makes the dev webhook replayer possible (see below): the screen reacts to
 database state, not to whichever request happens to be in flight.
 
-**Receipts.** Every donation has a public receipt page at `/r/[id]`: no login,
-anyone with the link can open it. Until the donation is delivered it only says
+**Receipts.** Every donation has a public receipt page at `/r/[token]`: no login,
+anyone with the link can open it. The token is random and separate from the
+donation id, and the page never shows the pickup address. Until the donation is delivered it only says
 the pickup hasn't been dropped off yet. After that it shows the charity, items,
 size, delivery price, photo, and drop-off time, and never a value for the
 goods. `POST /api/receipts/email` sends that link through Resend, for delivered
@@ -135,8 +138,7 @@ delivery has actually been dispatched. The Leaflet map here needs nothing but
 the pickup and charity coordinates, and — the important part — it deliberately
 draws **no courier marker at all**. The sandbox's simulated courier teleports
 between waypoints rather than moving realistically, so a live courier pin would
-just be actively misleading. The map doesn't actually appear yet, though — see
-[Known limitations](#known-limitations).
+just be actively misleading.
 
 **Receipts never state a dollar value for donated goods.** The "Amount" row on
 the done screen shows the size bucket ("A few bags"), never a computed worth.
@@ -163,14 +165,10 @@ automated tests yet.
 
 ## Known limitations
 
-- **The tracking map never appears.** `/track` only draws the Leaflet map when
-  the donation row has charity coordinates, and nothing saves `charity_lat` /
-  `charity_lng` yet. Every delivery shows the illustrated fallback instead.
 - **OpenStreetMap coverage is uneven.** Good in cities, thin in rural areas.
-  Many shops have no opening hours, and a real share carry no `addr:*` tags at
-  all. A shop with no address still shows up in Places, but picking it fails
-  at the quote step.
-- **Times use the server's timezone.** Opening hours and the `/r/[id]` drop-off
+  Many shops have no opening hours. Some have no address either, and a
+  reverse-geocoded one can be a neighbouring building's.
+- **Times use the server's timezone.** Opening hours and the `/r/[token]` drop-off
   time are worked out in whatever timezone the server runs in, so they're only
   right when that matches the charity's.
 - **Pickup and charity phone numbers are a hardcoded placeholder.** Nothing in
