@@ -117,14 +117,36 @@ export function evaluateHours(
   return UNKNOWN_HOURS;
 }
 
+const UNCERTAIN_PATTERN =
+  /\b(?:unknown|unsure|uncertain|var(?:y|ies|iable)|call|phone|confirm|check (?:first|ahead|website|online)|by chance|irregular|sometimes|usually|approx\w*|depend\w*|permitting|subject to|tb[ad])\b|\?/i;
+const ENDS_WITH_TIME_PATTERN = /(?:\d{1,2}:\d{2}\+?|24\/7|sunrise|sunset|dawn|dusk)\s*$/i;
+
+// By the opening_hours spec, a comment with no state means "unknown", but
+// mappers mostly use one as a label: Mo-Sa 10:00-18:00 "Store Hours". Spell
+// those out as open. Left alone: comments that signal doubt or appointments,
+// an explicit unknown/off, and comments with no time range (PH "off").
+function withLabelledRangesOpen(value: string): string {
+  return value.replace(/([^"]*)("[^"]*")/g, (match, before: string, comment: string) =>
+    ENDS_WITH_TIME_PATTERN.test(before) && !UNCERTAIN_PATTERN.test(comment) && !APPOINTMENT_PATTERN.test(comment)
+      ? `${before.trimEnd()} open ${comment}`
+      : match,
+  );
+}
+
+// Always bounded: with no limit, the library loops forever on some tags that
+// never open (e.g. "Mo-Su off; PH off"), which would hang the request.
+function nextChangeWithinYear(oh: OpeningHours, from: Date): Date | undefined {
+  return oh.getNextChange(from, new Date(from.getTime() + 366 * 24 * 60 * 60 * 1000));
+}
+
 // The next change can be into an unknown period (midnight before a "PH unknown"
 // holiday, say), which isn't an opening. Skip ahead to one the tag states.
 // Capped because a tag can alternate closed/unknown forever.
 function nextKnownOpening(oh: OpeningHours, from: Date): Date | undefined {
-  let change = oh.getNextChange(from);
+  let change = nextChangeWithinYear(oh, from);
   for (let i = 0; change && i < 20; i++) {
     if (oh.getState(change)) return change;
-    change = oh.getNextChange(change);
+    change = nextChangeWithinYear(oh, change);
   }
   return undefined;
 }
@@ -134,7 +156,7 @@ function evaluateValue(value: string, location: { lat: number; lng: number }, no
   const checkAt = new Date(now.getTime() + 30 * 60 * 1000);
 
   try {
-    const oh = new OpeningHours(value, {
+    const oh = new OpeningHours(withLabelledRangesOpen(value), {
       lat: location.lat,
       lon: location.lng,
       // No state needed: the library then uses its nationwide US holidays
@@ -150,7 +172,7 @@ function evaluateValue(value: string, location: { lat: number; lng: number }, no
     if (oh.getUnknown(checkAt)) return UNKNOWN_HOURS;
 
     if (oh.getState(checkAt)) {
-      return { hoursStatus: "open", hoursText: formatOpenText(oh.getNextChange(checkAt)) };
+      return { hoursStatus: "open", hoursText: formatOpenText(nextChangeWithinYear(oh, checkAt)) };
     }
 
     const opensAt = nextKnownOpening(oh, checkAt);
